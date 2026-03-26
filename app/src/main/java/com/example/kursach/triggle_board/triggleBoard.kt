@@ -1,14 +1,16 @@
 package com.example.kursach.triggle_board
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -16,18 +18,96 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.domain.HolesLogic.generateHoles
 import com.example.domain.dataClasses.Column
 import com.example.domain.dataClasses.Point
-import kotlin.math.cos
-import kotlin.math.sin
 
-@Preview(showBackground = true)
 @Composable
-fun TriggleBoardWithPoints() {
+fun TriggleBoardWithPoints(gameMode: GameMode = GameMode.TWO_PLAYERS) {
+    val gradient = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color(0xFF0F172A),
+                Color(0xFF1E293B)
+            )
+        )
+    }
     Canvas(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize().background(gradient)
     ) {
         val centerX = size.width / 2
         val centerY = size.height / 2
-        val radius = size.minDimension * 0.5f
+        val radius = size.minDimension * 0.48f
+        val d = size.minDimension * 0.065f
+
+        val storageConfigs = when(gameMode){
+            GameMode.TWO_PLAYERS -> listOf(
+                StorageConfig(
+                    center = Offset(size.width / 3.9f, size.height / 3.5f),
+                    rotationDegrees = -120f,
+                    containerColor = Color(0xFF131D33),
+                    borderColor = Color(0xFF1E88E5),
+                    pieceColor = Color(0xFF29B6F6)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 1.35f, size.height / 1.39f),
+                    rotationDegrees = 60f,
+                    containerColor = Color(0xFF2D1616),
+                    borderColor = Color(0xFFE53935),
+                    pieceColor = Color(0xFFFF5252)
+                )
+            )
+            GameMode.THREE_PLAYERS -> listOf(
+                StorageConfig(
+                    center = Offset(size.width / 3.9f, size.height / 3.5f),
+                    rotationDegrees = -120f,
+                    containerColor = Color(0xFF131D33),
+                    borderColor = Color(0xFF1E88E5),
+                    pieceColor = Color(0xFF29B6F6)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 1.35f, size.height / 1.39f),
+                    rotationDegrees = 60f,
+                    containerColor = Color(0xFF2D1616),
+                    borderColor = Color(0xFFE53935),
+                    pieceColor = Color(0xFFFF5252)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 1.35f, size.height / 3.5f),
+                    rotationDegrees = -60f,
+                    containerColor = Color(0xFF162D16),
+                    borderColor = Color(0xFF43A047),
+                    pieceColor = Color(0xFF66BB6A)
+                )
+            )
+            GameMode.FOUR_PLAYERS -> listOf(
+                StorageConfig(
+                    center = Offset(size.width / 3.9f, size.height / 3.5f),
+                    rotationDegrees = -120f,
+                    containerColor = Color(0xFF131D33),
+                    borderColor = Color(0xFF1E88E5),
+                    pieceColor = Color(0xFF29B6F6)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 1.35f, size.height / 1.39f),
+                    rotationDegrees = 60f,
+                    containerColor = Color(0xFF2D1616),
+                    borderColor = Color(0xFFE53935),
+                    pieceColor = Color(0xFFFF5252)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 1.35f, size.height / 3.5f),
+                    rotationDegrees = -60f,
+                    containerColor = Color(0xFF162D16),
+                    borderColor = Color(0xFF43A047),
+                    pieceColor = Color(0xFF66BB6A)
+                ),
+                StorageConfig(
+                    center = Offset(size.width / 3.9f, size.height / 1.39f),
+                    rotationDegrees = 120f,
+                    containerColor = Color(0xFF725B2D),
+                    borderColor = Color(0xFFE07F34),
+                    pieceColor = Color(0xFFF5BA4C)
+                )
+            )
+        }
 
         // --- 1. ФОН (ГЕКСАГОН) ---
         val path = hexagonPath(center = Offset(centerX, centerY), radius = radius)
@@ -41,8 +121,6 @@ fun TriggleBoardWithPoints() {
         }
         drawPath(path = path, color = Color(0xFF292b42))
 
-        // --- 2. ГЕНЕРАЦИЯ ДАННЫХ ---
-        // Теперь используем только один плоский список
         val columns = mutableListOf<Column>()
         var currentId = 0
 
@@ -52,7 +130,6 @@ fun TriggleBoardWithPoints() {
         )
         val rowCounts = listOf(1, 2, 3, 4, 3, 4, 3, 4, 3, 4, 3, 2, 1)
 
-        // Заполнение плоского списка
         for (i in ySteps.indices) {
             val yPos = centerY - radius * ySteps[i]
             val pointCount = rowCounts[i]
@@ -77,7 +154,6 @@ fun TriggleBoardWithPoints() {
             }
         }
 
-        // Передаем плоский список в генератор
         val holes = generateHoles(columns)
 
         // --- 3. ОТРИСОВКА ЛУНОК ---
@@ -108,35 +184,22 @@ fun TriggleBoardWithPoints() {
                 cornerRadius = CornerRadius(13f, 13f)
             )
         }
+
+        storageConfigs.forEach { storages ->
+            drawTriangleStorage(
+                center = storages.center,
+                rotationDegrees = storages.rotationDegrees,
+                pieceDistance = d,
+                containerColor = storages.containerColor,
+                borderColor = storages.borderColor,
+                pieceColor = storages.pieceColor
+            )
+        }
     }
 }
 
-fun Point.toOffset(): Offset {
-    return Offset(x = this.x, y = this.y)
-}
-
-fun hexagonPath(center: Offset, radius: Float): Path {
-    val path = Path()
-    for (i in 0..5) {
-        val angle = Math.toRadians((60 * i - 30).toDouble())
-        val x = center.x + radius * cos(angle).toFloat()
-        val y = center.y + radius * sin(angle).toFloat()
-
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
-    path.close()
-    return path
-}
-
-fun drawYShapePath(center: Offset, radius: Float, rotationDegrees: Float = 0f): Path {
-    val path = Path()
-    for (i in 0..2) {
-        val angle = Math.toRadians((rotationDegrees + i * 120).toDouble())
-        val x = center.x + radius * cos(angle - Math.PI/2).toFloat()
-        val y = center.y + radius * sin(angle - Math.PI/2).toFloat()
-
-        path.moveTo(center.x, center.y)
-        path.lineTo(x, y)
-    }
-    return path
+@Preview(showBackground = true)
+@Composable
+fun TriggleBoardPreview() {
+    TriggleBoardWithPoints(GameMode.FOUR_PLAYERS)
 }
