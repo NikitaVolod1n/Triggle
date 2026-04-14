@@ -11,6 +11,8 @@ fun Point.toOffset(): Offset {
     return Offset(x = this.x, y = this.y)
 }
 
+fun Point.toAnchorOffset(): Offset = Offset(x = this.x, y = this.y - 15f)
+
 fun hexagonPath(center: Offset, radius: Float): Path {
     val path = Path()
     for (i in 0..5) {
