@@ -52,6 +52,9 @@ data class TriggleUiState(
     val placedBands: List<RubberBand> = emptyList(),
     val capturedTriangles: List<Triangle> = emptyList(),
 
+    val finishedPlayerIds: List<Int> = emptyList(),
+    val isGameOver: Boolean = false,
+
     val isAnimating: Boolean = false,
     val flyingPieces: List<FlyingPiece> = emptyList(),
     val pendingTriangles: List<Triangle> = emptyList(),
@@ -200,7 +203,7 @@ class TriggleViewModel : ViewModel() {
 
     fun onDragStart(offset: Offset) {
         val column = _uiState.value.columns.find { col ->
-            (offset - col.position.toOffset()).getDistance() < 50f
+            (offset - col.position.toOffset()).getDistance() < 60f
         }
         _uiState.update {
             it.copy(
@@ -257,13 +260,16 @@ class TriggleViewModel : ViewModel() {
 
     fun makeMove(startColId: Int, endColId: Int) {
         val state = _uiState.value
+        // Блокируем новые ходы, если анимация уже идет
+        if (state.isAnimating) return
+
         val currentPlayer = state.currentPlayer ?: return
 
-        // 1. Проверяем, есть ли вообще фишки. Если нет - игрок не может ходить
+        // 1. Поиск индекса фишки в базе
         val availablePieceIndex = currentPlayer.storagePieces.indexOfFirst { it == true }
         if (availablePieceIndex == -1) return
 
-        // 2. Создаем новую резинку на поле
+        // 2. Создаем новую резинку
         val newBand = RubberBand(
             startColumnId = startColId,
             endColumnId = endColId,
@@ -271,26 +277,26 @@ class TriggleViewModel : ViewModel() {
             color = currentPlayer.mainColor
         )
 
+        // Важно: создаем временный список всех резинок для расчетов,
+        // но в стейт положим его аккуратно
         val allBands = state.placedBands + newBand
         val newTriangles = mutableListOf<Triangle>()
 
-        // --- 3. ЛОГИКА ПОИСКА ТРЕУГОЛЬНИКОВ И ЛУНОК ---
+        // --- 3. ЛОГИКА ПОИСКА (БЕЗ ИЗМЕНЕНИЙ capturedTriangles) ---
         val baseDist = getMathDist(state.columns[1].position, state.columns[2].position)
-        val tolerance = baseDist * 1.05f // Строгий допуск (только ближайшие соседи)
+        val tolerance = baseDist * 1.05f
 
         for (i in 0 until state.columns.size) {
             for (j in i + 1 until state.columns.size) {
                 for (k in j + 1 until state.columns.size) {
-                    val c1 = state.columns[i]
-                    val c2 = state.columns[j]
-                    val c3 = state.columns[k]
-
+                    val c1 = state.columns[i]; val c2 = state.columns[j]; val c3 = state.columns[k]
                     val d12 = getMathDist(c1.position, c2.position)
                     val d23 = getMathDist(c2.position, c3.position)
                     val d31 = getMathDist(c3.position, c1.position)
 
                     if (d12 < tolerance && d23 < tolerance && d31 < tolerance) {
                         val vertices = setOf(c1.id, c2.id, c3.id)
+                        // ПРОВЕРЯЕМ ТОЛЬКО УЖЕ ЗАФИКСИРОВАННЫЕ ТРЕУГОЛЬНИКИ
                         val alreadyExists = state.capturedTriangles.any { it.vertices == vertices }
 
                         if (!alreadyExists) {
@@ -299,8 +305,6 @@ class TriggleViewModel : ViewModel() {
                             val edge3Covered = allBands.any { isEdgeCovered(c3, c1, it, state.columns) }
 
                             if (edge1Covered && edge2Covered && edge3Covered) {
-
-                                // Ищем центральную лунку для этого треугольника
                                 val centerX = (c1.position.x + c2.position.x + c3.position.x) / 3f
                                 val centerY = (c1.position.y + c2.position.y + c3.position.y) / 3f
 
@@ -322,23 +326,20 @@ class TriggleViewModel : ViewModel() {
             }
         }
 
-        val pointsGained = newTriangles.size
-
-        // --- 4. РАЗДЕЛЯЕМ ЛОГИКУ: ЕСТЬ ТРЕУГОЛЬНИК ИЛИ НЕТ ---
-        if (pointsGained > 0) {
-            // СЛУЧАЙ А: Захватили треугольник -> Забираем фишки и запускаем АНИМАЦИЮ
+        // --- 4. ОБНОВЛЕНИЕ СОСТОЯНИЯ ---
+        if (newTriangles.isNotEmpty()) {
             val newStorage = currentPlayer.storagePieces.toMutableList()
             val flyingPieces = mutableListOf<FlyingPiece>()
             val storageConfig = state.storages[state.currentPlayerIndex]
-            var piecesTaken = 0
 
+            // Берем ровно столько фишек, сколько захватили треугольников
+            var piecesProcessed = 0
             for (i in newStorage.indices) {
-                if (newStorage[i] == true && piecesTaken < pointsGained) {
-                    newStorage[i] = false // Визуально убираем фишку из базы
+                if (newStorage[i] == true && piecesProcessed < newTriangles.size) {
+                    newStorage[i] = false
 
-                    // Вычисляем, откуда летит фишка и куда
                     val startOffset = getStoragePieceGlobalOffset(storageConfig, i, state.pieceDistance)
-                    val targetHole = state.holes.find { it.id == newTriangles[piecesTaken].holeId }!!
+                    val targetHole = state.holes.find { it.id == newTriangles[piecesProcessed].holeId }!!
 
                     flyingPieces.add(
                         FlyingPiece(
@@ -348,11 +349,10 @@ class TriggleViewModel : ViewModel() {
                             startRotation = storageConfig.rotationDegrees
                         )
                     )
-                    piecesTaken++
+                    piecesProcessed++
                 }
             }
 
-            // Обновляем только хранилище (очки дадим после завершения анимации)
             val updatedPlayer = currentPlayer.copy(storagePieces = newStorage)
             val newPlayersList = state.players.map { if (it.id == updatedPlayer.id) updatedPlayer else it }
 
@@ -360,55 +360,81 @@ class TriggleViewModel : ViewModel() {
                 currentState.copy(
                     players = newPlayersList,
                     placedBands = allBands,
-                    isAnimating = true,
+                    isAnimating = false,
                     flyingPieces = flyingPieces,
-                    pendingTriangles = newTriangles, // Кладем в ОЖИДАНИЕ
-                    // capturedTriangles = currentState.capturedTriangles + newTriangles, <--- УДАЛИ ЭТУ СТРОЧКУ ОТСЮДА!
+                    pendingTriangles = newTriangles,
                     selectedColumn = null,
                     dragPosition = null,
                     availableColumns = emptyList()
                 )
             }
         } else {
-            // СЛУЧАЙ Б: Обычный ход (резинку натянули, но ничего не захватили)
             val nextPlayerIndex = (state.currentPlayerIndex + 1) % state.players.size
-
             _uiState.update { currentState ->
                 currentState.copy(
                     placedBands = allBands,
-                    currentPlayerIndex = nextPlayerIndex, // ХОД ПЕРЕХОДИТ ЖЕСТКО
+                    currentPlayerIndex = nextPlayerIndex,
                     selectedColumn = null,
                     dragPosition = null,
-                    availableColumns = emptyList() // Снимаем синюю подсветку
+                    availableColumns = emptyList()
                 )
             }
         }
+    }
+
+    fun startAnimation() {
+        _uiState.update { it.copy(isAnimating = true) }
     }
 
     fun onAnimationFinished() {
         val state = _uiState.value
         val currentPlayer = state.currentPlayer ?: return
 
-        val finalScore = currentPlayer.score + state.pendingTriangles.size
-        val finalPlayer = currentPlayer.copy(score = finalScore)
-        val newPlayersList = state.players.map { if (it.id == finalPlayer.id) finalPlayer else it }
+        // Начисляем очки и обновляем список захваченных треугольников
+        val updatedTriangles = state.capturedTriangles + state.pendingTriangles
 
-        // Доп ход при успешном захвате
-        val nextPlayerIndex = (state.currentPlayerIndex + 1) % state.players.size
+        // Проверяем, закончил ли текущий игрок
+        val hasNoMorePieces = currentPlayer.storagePieces.none { it == true }
+        val newFinishedList = if (hasNoMorePieces && !state.finishedPlayerIds.contains(currentPlayer.id)) {
+            state.finishedPlayerIds + currentPlayer.id
+        } else {
+            state.finishedPlayerIds
+        }
+
+        // Проверяем, остались ли свободные лунки на поле
+        val occupiedHoleIds = updatedTriangles.map { it.holeId }.toSet()
+        val allHoleIds = state.holes.map { it.id }.toSet()
+        val noMoreSpace = (allHoleIds - occupiedHoleIds).isEmpty()
+
+        // Условие конца игры:
+        // Либо на поле нет места
+        // Либо все (или все кроме одного) игроки избавились от фишек
+        val activePlayersCount = state.players.size - newFinishedList.size
+        val allFinished = activePlayersCount <= (if (state.players.size > 1) 1 else 0)
+
+        val isGameOver = noMoreSpace || allFinished
+
+        // Поиск следующего игрока (пропускаем тех, кто уже закончил)
+        var nextIndex = (state.currentPlayerIndex + 1) % state.players.size
+        if (!isGameOver) {
+            while (newFinishedList.contains(state.players[nextIndex].id)) {
+                nextIndex = (nextIndex + 1) % state.players.size
+            }
+        }
 
         _uiState.update {
             it.copy(
-                players = newPlayersList,
-                capturedTriangles = it.capturedTriangles + it.pendingTriangles, // Фиксируем треугольники
-                isAnimating = false, // РАЗБЛОКИРУЕМ ЭКРАН
+                capturedTriangles = updatedTriangles,
+                finishedPlayerIds = newFinishedList,
+                isAnimating = false,
                 flyingPieces = emptyList(),
                 pendingTriangles = emptyList(),
-                currentPlayerIndex = nextPlayerIndex
+                currentPlayerIndex = nextIndex,
+                isGameOver = isGameOver
             )
         }
     }
 
-    // Проверяет, лежит ли точка (столбик) на натянутой резинке
     // Вычисляет расстояние между двумя точками на экране
     private fun getMathDist(p1: Point, p2: Point): Float {
         val dx = p2.x - p1.x
@@ -453,7 +479,6 @@ fun getStoragePieceGlobalOffset(
     var localX = 0f
     var localY = 0f
 
-    // Повторяем твою логику обхода сетки из drawTriangleStorage
     for (colCount in 1..5) {
         val cx = (5 - colCount) * hOffset
         val startY = -(colCount - 1) * d / 2f
@@ -468,7 +493,6 @@ fun getStoragePieceGlobalOffset(
         if (currentIdx > pieceIndex) break
     }
 
-    // Математика поворота точки (с учетом угла хранилища)
     val angleRad = Math.toRadians(storage.rotationDegrees.toDouble())
     val cosA = Math.cos(angleRad).toFloat()
     val sinA = Math.sin(angleRad).toFloat()

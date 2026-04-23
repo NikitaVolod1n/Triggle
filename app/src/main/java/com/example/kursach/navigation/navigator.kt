@@ -18,7 +18,9 @@ fun MainNavigation() {
             selectedMode = GameMode.fromInt(players)
         })
     } else {
-
-        TriggleBoardWithPoints(gameMode = selectedMode!!)
+        TriggleBoardWithPoints(
+            gameMode = selectedMode!!,
+            onNavigateBack = { selectedMode = null }
+        )
     }
 }
