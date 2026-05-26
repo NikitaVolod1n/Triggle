@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.kursach.screens.GameOverOverlay
 import com.example.kursach.ui.theme.ColumnColor
@@ -157,7 +158,7 @@ fun TriggleBoardWithPoints(
             }
 
             // ---4 ОТРИСОВКА ЛЕТЯЩИХ ФИШЕК ---
-            if (uiState.flyingPieces.isNotEmpty()) {
+            if (uiState.flyingPieces.isNotEmpty() && uiState.isAnimating) {
                 uiState.flyingPieces.forEach { piece ->
                     val currentPos = lerp(piece.startPos, piece.endPos, animProgress.value)
 
@@ -260,6 +261,70 @@ fun TriggleBoardWithPoints(
             GameOverOverlay(
                 uiState = uiState,
                 onExit = onNavigateBack
+            )
+        }
+    }
+}
+
+@Preview
+@Composable
+fun boardView(
+    gameMode: GameMode = GameMode.TWO_PLAYERS,
+    viewModel: TriggleViewModel = remember { TriggleViewModel() }
+){
+    val uiState by viewModel.uiState.collectAsState()
+
+    val gradient = remember {
+        Brush.verticalGradient(
+            colors = Gradient
+        )
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(gradient)
+            .onSizeChanged { size ->
+                viewModel.calculateBoard(
+                    width = size.width.toFloat(),
+                    height = size.height.toFloat(),
+                    gameMode = gameMode
+                )
+            }
+    ) {
+        if (uiState.columns.isEmpty()) return@Canvas
+
+        // --- 1. ФОН (ГЕКСАГОН) ---
+        val path = hexagonPath(
+            center = Offset(uiState.centerX, uiState.centerY),
+            radius = uiState.radius
+        )
+
+        drawIntoCanvas { canvas ->
+            val shadowPaint = Paint().apply {
+                color = android.graphics.Color.BLACK
+                alpha = 90
+                setShadowLayer(60f, 0f, 30f, android.graphics.Color.BLACK)
+            }
+            canvas.nativeCanvas.drawPath(path.asAndroidPath(), shadowPaint)
+        }
+        drawPath(path = path, color = HexagonBackground)
+
+        uiState.columns.forEach { column ->
+            val isSelected = column == uiState.selectedColumn
+            val isTarget = uiState.availableColumns.contains(column)
+
+            val color = when {
+                isSelected -> Color.Cyan
+                isTarget -> Color.Cyan
+                else -> ColumnColor
+            }
+
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(column.position.x - 13f, column.position.y - 40f),
+                size = Size(26f, 45f),
+                cornerRadius = CornerRadius(13f, 13f)
             )
         }
     }

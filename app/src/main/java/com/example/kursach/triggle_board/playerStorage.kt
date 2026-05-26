@@ -21,7 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 @Composable
 fun StoragePreview() {
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val centerOffset = Offset(size.width / 2, size.height / 2)
+        val centerOffset = Offset((size.width / 2) - 200, size.height / 2)
         val d = size.minDimension * 0.1f
 
         drawTriangleStorage(
@@ -31,7 +31,7 @@ fun StoragePreview() {
             containerColor = Color(0xFF131D33),
             borderColor = Color(0xFF1E88E5),
             pieceColor = Color(0xFF29B6F6),
-            visiblePieces = List(15) { index -> index >= 3 }
+            visiblePieces = List(15) { true }
         )
     }
 }
