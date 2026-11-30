@@ -20,7 +20,9 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Kursach"
-include(":app")
-include(":Domain")
-include(":Data")
 include(":server")
+if (System.getenv("SERVER_ONLY") != "true") {
+    include(":app")
+    include(":Domain")
+    include(":Data")
+}
