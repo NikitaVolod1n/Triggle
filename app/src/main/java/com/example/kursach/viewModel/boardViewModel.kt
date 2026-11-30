@@ -392,8 +392,12 @@ class TriggleViewModel(
 
         viewModelScope.launch {
             repo.submitMove(code, nextMoveIndex, startColId, endColId)
-                .onFailure {
-                    // В случае сетевой ошибки разрешаем повторную попытку
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            networkDisconnectReason = err.message ?: "Соединение с матчем потеряно"
+                        )
+                    }
                 }
             isSubmittingMove = false
         }

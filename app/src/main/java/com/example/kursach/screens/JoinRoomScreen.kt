@@ -106,6 +106,8 @@ fun JoinRoomScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedTextColor = Color.White,
                     unfocusedTextColor = Color.White,
+                    focusedPlaceholderColor = Color(0xFF475569),
+                    unfocusedPlaceholderColor = Color(0xFF475569),
                     focusedBorderColor = Color(0xFF3B82F6),
                     unfocusedBorderColor = Color(0xFF475569),
                     focusedLabelColor = Color(0xFF93C5FD),

@@ -36,7 +36,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -47,7 +46,7 @@ object ServerConfig {
     // "wss://triggle-server.onrender.com/ws"
     // Для локального запуска с Android-эмулятора: "ws://10.0.2.2:8080/ws"
     // Для реального телефона в одной Wi-Fi сети с ПК: "ws://<IP_ВАШЕГО_ПК>:8080/ws"
-    const val WS_URL = "ws://10.0.2.2:8080/ws"
+    const val WS_URL = "wss://triggle.onrender.com/ws"
 }
 
 class WebSocketRoomRepository(
@@ -268,6 +267,7 @@ class WebSocketRoomRepository(
                     session = null
                     _connectionStatus.value = ConnectionStatus.DISCONNECTED
                     failAllPending("Соединение с сервером потеряно")
+                    markActiveRoomsClosed("Соединение с сервером потеряно")
                 }
             }
         }
@@ -307,6 +307,22 @@ class WebSocketRoomRepository(
 
     private fun updateRoomCache(room: GameRoom) {
         roomsState.value = roomsState.value + (room.roomCode to room)
+    }
+
+    private fun markActiveRoomsClosed(reason: String) {
+        val current = roomsState.value
+        if (current.isEmpty()) return
+        val updated = current.mapValues { (_, room) ->
+            if (room.status == RoomStatus.WAITING || room.status == RoomStatus.PLAYING) {
+                room.copy(
+                    status = RoomStatus.CLOSED,
+                    closeReason = room.closeReason ?: reason
+                )
+            } else {
+                room
+            }
+        }
+        roomsState.value = updated
     }
 
     private fun failAllPending(reason: String) {
