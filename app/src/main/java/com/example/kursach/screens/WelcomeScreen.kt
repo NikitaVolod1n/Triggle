@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kursach.R
+import com.example.kursach.screens.RulesOverlay
 
 private enum class ExpandedMenu {
     NONE,
@@ -60,23 +62,28 @@ fun StartScreen(
 
     val modes = remember { listOf(2, 3, 4) }
     var expandedMenu by remember { mutableStateOf(ExpandedMenu.NONE) }
+    var showRules by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(gradient)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
     ) {
-        AnimatedVisibility(
-            visible = true,
-            enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.fillMaxWidth()
+            AnimatedVisibility(
+                visible = true,
+                enter = fadeIn() + slideInVertically(initialOffsetY = { it / 2 })
             ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                 Text(
                     text = stringResource(R.string.welcome_name),
                     fontSize = 32.sp,
@@ -163,6 +170,24 @@ fun StartScreen(
                     }
                 }
             }
+        }
+        }
+
+        TextButton(
+            onClick = { showRules = true },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 24.dp)
+        ) {
+            Text(
+                text = "Правила игры",
+                color = Color(0xFF94A3B8),
+                fontSize = 14.sp
+            )
+        }
+
+        if (showRules) {
+            RulesOverlay(onDismiss = { showRules = false })
         }
     }
 }
