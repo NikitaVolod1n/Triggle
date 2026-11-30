@@ -22,3 +22,5 @@ dependencyResolutionManagement {
 rootProject.name = "Kursach"
 include(":app")
 include(":Domain")
+include(":Data")
+include(":server")

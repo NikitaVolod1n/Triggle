@@ -32,5 +32,16 @@ enum class GameColor(
     BLUE(Color(0xFF131D33), Color(0xFF1E88E5), Color(0xFF29B6F6)),
     RED(Color(0xFF2D1616), Color(0xFFE53935), Color(0xFFFF5252)),
     GREEN(Color(0xFF162D16), Color(0xFF43A047), Color(0xFF66BB6A)),
-    YELLOW(Color(0xFF564424), Color(0xFFD59929), Color(0xFFF5BA4C))
+    YELLOW(Color(0xFF564424), Color(0xFFD59929), Color(0xFFF5BA4C));
+
+    companion object {
+        fun fromPlayerColor(color: com.example.domain.dataClasses.PlayerColor): GameColor {
+            return when (color) {
+                com.example.domain.dataClasses.PlayerColor.BLUE -> BLUE
+                com.example.domain.dataClasses.PlayerColor.RED -> RED
+                com.example.domain.dataClasses.PlayerColor.GREEN -> GREEN
+                com.example.domain.dataClasses.PlayerColor.YELLOW -> YELLOW
+            }
+        }
+    }
 }

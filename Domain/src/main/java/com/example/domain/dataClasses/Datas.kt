@@ -23,7 +23,8 @@ data class Player(
     val id: Int,
     val mainColor: PlayerColor,
     val score: Int = 0,
-    val storagePieces: List<Boolean> = List(15) {true},
+    val storagePieces: List<Boolean> = List(15) { true },
+    val networkId: String? = null
 )
 
 data class RubberBand(

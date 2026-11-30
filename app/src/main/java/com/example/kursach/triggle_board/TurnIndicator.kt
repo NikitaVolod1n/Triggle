@@ -29,6 +29,7 @@ import com.example.domain.dataClasses.Player
 @Composable
 fun TurnIndicator(
     currentPlayer: Player?,
+    label: String = "ХОД ИГРОКА",
     modifier: Modifier = Modifier
 ) {
     // Если игрок еще не определен, ничего не рисуем
@@ -57,7 +58,7 @@ fun TurnIndicator(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
-            text = "ХОД ИГРОКА",
+            text = label,
             color = Color.White.copy(alpha = 0.6f),
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,

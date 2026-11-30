@@ -2,6 +2,10 @@
     <string name="app_name">Triggle</string>
     <string name="welcome_name">Треугольные шахматы</string>
     <string name="choose_mode">Выберите режим игры</string>
+    <string name="play_local">Играть на устройстве</string>
+    <string name="play_online">Играть по сети</string>
+    <string name="create_game">Создать игру</string>
+    <string name="join_game">Присоединиться</string>
     <string name="to_main_screen">В ГЛАВНОЕ МЕНЮ</string>
     <string name="game_over">ИГРА ОКОНЧЕНА</string>
 </resources>

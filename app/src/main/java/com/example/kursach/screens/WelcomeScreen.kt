@@ -1,7 +1,10 @@
 package com.example.triangularchess.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -30,9 +37,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.kursach.R
 
+private enum class ExpandedMenu {
+    NONE,
+    LOCAL,
+    ONLINE
+}
+
 @Composable
 fun StartScreen(
-    onModeSelected: (Int) -> Unit
+    onModeSelected: (Int) -> Unit,
+    onCreateOnlineGame: () -> Unit = {},
+    onJoinOnlineGame: () -> Unit = {}
 ) {
     val gradient = remember {
         Brush.verticalGradient(
@@ -44,6 +59,7 @@ fun StartScreen(
     }
 
     val modes = remember { listOf(2, 3, 4) }
+    var expandedMenu by remember { mutableStateOf(ExpandedMenu.NONE) }
 
     Box(
         modifier = Modifier
@@ -58,7 +74,7 @@ fun StartScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
@@ -69,7 +85,7 @@ fun StartScreen(
                     color = Color.White
                 )
 
-                Spacer(modifier = Modifier.height(26.dp))
+                Spacer(modifier = Modifier.height(20.dp))
 
                 Text(
                     text = stringResource(R.string.choose_mode),
@@ -77,13 +93,74 @@ fun StartScreen(
                     color = Color(0xFFCBD5E1)
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                modes.forEach { players ->
-                    ModeButton(
-                        players = players,
-                        onClick = { onModeSelected(players) }
-                    )
+                // 1. Играть на устройстве
+                MainMenuButton(
+                    text = stringResource(R.string.play_local),
+                    isActive = expandedMenu == ExpandedMenu.LOCAL,
+                    onClick = {
+                        expandedMenu = if (expandedMenu == ExpandedMenu.LOCAL) {
+                            ExpandedMenu.NONE
+                        } else {
+                            ExpandedMenu.LOCAL
+                        }
+                    }
+                )
+
+                AnimatedVisibility(
+                    visible = expandedMenu == ExpandedMenu.LOCAL,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        modes.forEach { players ->
+                            SubMenuButton(
+                                text = "$players игрока",
+                                onClick = { onModeSelected(players) }
+                            )
+                        }
+                    }
+                }
+
+                // 2. Играть по сети
+                MainMenuButton(
+                    text = stringResource(R.string.play_online),
+                    isActive = expandedMenu == ExpandedMenu.ONLINE,
+                    onClick = {
+                        expandedMenu = if (expandedMenu == ExpandedMenu.ONLINE) {
+                            ExpandedMenu.NONE
+                        } else {
+                            ExpandedMenu.ONLINE
+                        }
+                    }
+                )
+
+                AnimatedVisibility(
+                    visible = expandedMenu == ExpandedMenu.ONLINE,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp)
+                    ) {
+                        SubMenuButton(
+                            text = stringResource(R.string.create_game),
+                            onClick = onCreateOnlineGame
+                        )
+                        SubMenuButton(
+                            text = stringResource(R.string.join_game),
+                            onClick = onJoinOnlineGame
+                        )
+                    }
                 }
             }
         }
@@ -91,24 +168,49 @@ fun StartScreen(
 }
 
 @Composable
-private fun ModeButton(
-    players: Int,
+private fun MainMenuButton(
+    text: String,
+    isActive: Boolean,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .height(58.dp),
         shape = RoundedCornerShape(20.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = Color(0xFF2563EB),
+            containerColor = if (isActive) Color(0xFF1D4ED8) else Color(0xFF2563EB),
             contentColor = Color.White
         )
     ) {
         Text(
-            text = "$players игрока",
-            fontSize = 18.sp
+            text = text,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+    }
+}
+
+@Composable
+private fun SubMenuButton(
+    text: String,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(50.dp),
+        shape = RoundedCornerShape(16.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = Color(0xFF1E293B),
+            contentColor = Color.White
+        )
+    ) {
+        Text(
+            text = text,
+            fontSize = 16.sp
         )
     }
 }
