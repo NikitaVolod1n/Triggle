@@ -247,9 +247,13 @@ class WebSocketRoomRepository(
         }
 
         _connectionStatus.value = ConnectionStatus.WAKING_SERVER
-        wakeUpServerIfNeeded()
-
-        val newSession = client.webSocketSession(wsUrl)
+        val newSession = try {
+            wakeUpServerIfNeeded()
+            client.webSocketSession(wsUrl)
+        } catch (e: Exception) {
+            _connectionStatus.value = ConnectionStatus.DISCONNECTED
+            throw e
+        }
         session = newSession
         _connectionStatus.value = ConnectionStatus.CONNECTED
 
@@ -284,8 +288,10 @@ class WebSocketRoomRepository(
         val deadline = System.currentTimeMillis() + 60_000L
         while (System.currentTimeMillis() < deadline) {
             val ok = runCatching {
-                val response = client.get(healthUrl)
-                response.status.isSuccess()
+                kotlinx.coroutines.withTimeout(6_000L) {
+                    val response = client.get(healthUrl)
+                    response.status.isSuccess()
+                }
             }.getOrDefault(false)
             if (ok) return
             delay(2_000L)

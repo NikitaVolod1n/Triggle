@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 
@@ -43,12 +44,16 @@ private class MutableRoom(
 class RoomManager(
     private val json: Json
 ) {
+    private val logger = LoggerFactory.getLogger(RoomManager::class.java)
     private val rooms = ConcurrentHashMap<String, MutableRoom>()
     private val sessionRooms = ConcurrentHashMap<WebSocketServerSession, Pair<String, String>>()
 
     suspend fun handleMessage(session: WebSocketServerSession, rawText: String) {
         val message = runCatching { json.decodeFromString<ClientMessage>(rawText) }.getOrNull()
-        if (message == null) return
+        if (message == null) {
+            logger.warn("UNKNOWN_MESSAGE session={} raw={}", session.hashCode(), rawText.take(200))
+            return
+        }
 
         when (message) {
             is ClientMessage.CreateRoom -> handleCreateRoom(session, message)
@@ -79,16 +84,19 @@ class RoomManager(
                 snapshotToBroadcast = room.toDto()
                 targetSessions = room.sessions.values.toList()
                 rooms.remove(roomCode)
+                logger.info("DISCONNECT room={} player={} (HOST) -> CLOSED", roomCode, playerId.take(8))
             } else if (room.status == "WAITING") {
                 room.players.removeAll { it.playerId == playerId }
                 snapshotToBroadcast = room.toDto()
                 targetSessions = room.sessions.values.toList()
+                logger.info("DISCONNECT room={} player={} (WAITING) -> removed", roomCode, playerId.take(8))
             } else if (room.status == "PLAYING") {
                 room.status = "CLOSED"
                 room.closeReason = "Один из игроков отключился от матча"
                 snapshotToBroadcast = room.toDto()
                 targetSessions = room.sessions.values.toList()
                 rooms.remove(roomCode)
+                logger.info("DISCONNECT room={} player={} (PLAYING) -> CLOSED", roomCode, playerId.take(8))
             } else {
                 snapshotToBroadcast = null
                 targetSessions = emptyList()
@@ -133,6 +141,7 @@ class RoomManager(
         }
 
         sessionRooms[session] = generatedCode!! to msg.playerId
+        logger.info("CREATE_ROOM room={} host={} maxPlayers={} color={}", generatedCode, msg.playerId.take(8), msg.maxPlayers, msg.initialColor)
         sendAck(session, msg.requestId, true, room = createdRoom!!.toDto())
     }
 
@@ -140,6 +149,7 @@ class RoomManager(
         val code = msg.roomCode.trim()
         val room = rooms[code]
         if (room == null) {
+            logger.info("JOIN_FAILED room={} player={} reason=NOT_FOUND", code, msg.playerId.take(8))
             sendAck(session, msg.requestId, false, "Комната с кодом $code не найдена")
             return
         }
@@ -179,6 +189,7 @@ class RoomManager(
             otherSessions = room.sessions.filterKeys { it != msg.playerId }.values.toList()
         }
 
+        logger.info("JOIN_ROOM room={} player={} players={}/{}", code, msg.playerId.take(8), dto.players.size, dto.maxPlayers)
         sendAck(session, msg.requestId, true, room = dto)
         broadcast(otherSessions, dto)
     }
@@ -215,6 +226,7 @@ class RoomManager(
             allSessions = room.sessions.values.toList()
         }
 
+        logger.info("SELECT_COLOR room={} player={} color={}", msg.roomCode.trim(), msg.playerId.take(8), msg.color)
         sendAck(session, msg.requestId, true, room = dto)
         broadcast(allSessions, dto)
     }
@@ -244,6 +256,7 @@ class RoomManager(
             allSessions = room.sessions.values.toList()
         }
 
+        logger.info("UPDATE_MAX_PLAYERS room={} maxPlayers={}", msg.roomCode.trim(), dto.maxPlayers)
         sendAck(session, msg.requestId, true, room = dto)
         broadcast(allSessions, dto)
     }
@@ -284,6 +297,7 @@ class RoomManager(
             allSessions = room.sessions.values.toList()
         }
 
+        logger.info("START_GAME room={} order={}", msg.roomCode.trim(), dto.playerOrder.map { it.take(8) })
         sendAck(session, msg.requestId, true, room = dto)
         broadcast(allSessions, dto)
     }
@@ -319,6 +333,7 @@ class RoomManager(
             allSessions = room.sessions.values.toList()
         }
 
+        logger.info("SUBMIT_MOVE room={} player={} idx={} cols={}->{}", msg.roomCode.trim(), msg.playerId.take(8), msg.moveIndex, msg.startColId, msg.endColId)
         sendAck(session, msg.requestId, true, room = dto)
         broadcast(allSessions, dto)
     }
@@ -359,6 +374,7 @@ class RoomManager(
             }
         }
 
+        logger.info("LEAVE_ROOM room={} player={} status={}", code, msg.playerId.take(8), dto?.status ?: "NONE")
         sendAck(session, msg.requestId, true)
         if (dto != null) {
             broadcast(targetSessions, dto)

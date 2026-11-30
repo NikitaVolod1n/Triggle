@@ -14,9 +14,11 @@ import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.serialization.json.Json
+import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.seconds
 
 fun main() {
+    val logger = LoggerFactory.getLogger("TriggleServer")
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
     val json = Json {
         ignoreUnknownKeys = true
@@ -34,17 +36,25 @@ fun main() {
 
         routing {
             get("/health") {
+                val clientIp = call.request.headers["X-Forwarded-For"] ?: call.request.local.remoteHost
+                logger.info("HTTP GET /health from ip={}", clientIp)
                 call.respondText("OK", status = HttpStatusCode.OK)
             }
 
             webSocket("/ws") {
+                val clientIp = call.request.headers["X-Forwarded-For"] ?: call.request.local.remoteHost
+                logger.info("WS_CONNECT session={} ip={}", this.hashCode(), clientIp)
                 try {
                     for (frame in incoming) {
                         if (frame is Frame.Text) {
                             roomManager.handleMessage(this, frame.readText())
                         }
                     }
+                } catch (e: Exception) {
+                    logger.warn("WS_ERROR session={} ip={} error={}", this.hashCode(), clientIp, e.message)
                 } finally {
+                    val reason = closeReason.await()
+                    logger.info("WS_DISCONNECT session={} ip={} reason={}", this.hashCode(), clientIp, reason)
                     roomManager.onDisconnect(this)
                 }
             }
